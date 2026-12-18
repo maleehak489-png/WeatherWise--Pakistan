@@ -14,6 +14,13 @@ h1, h2, h3, p, label { color: white !important; }
 div[data-testid="stMetric"] { background-color: #1c3552; padding: 20px; border-radius: 15px; }
 div.stButton > button { background-color: #38bdf8; color: #07172b; border-radius: 10px; font-weight: bold; }
 div[data-testid="stAlert"] * { color: #111111 !important; }
+div[data-testid="stAlert"] * {
+    color: #111111 !important;
+}
+input, textarea, select {
+    color: #111111 !important;
+    background-color: white !important;
+}
 </style>
 """, unsafe_allow_html=True)
 
