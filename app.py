@@ -485,7 +485,7 @@ try:
 
         # Load trained ML model
         model = joblib.load(
-            "model/travel_classifier.pkl"
+            "travel_classifier.pkl"
         )
 
         # Get weather information
