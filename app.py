@@ -14,18 +14,15 @@ h1, h2, h3, p, label { color: white !important; }
 div[data-testid="stMetric"] { background-color: #1c3552; padding: 20px; border-radius: 15px; }
 div.stButton > button { background-color: #38bdf8; color: #07172b; border-radius: 10px; font-weight: bold; }
 div[data-testid="stAlert"] * { color: #111111 !important; }
-div[data-testid="stAlert"] * {
-    color: #111111 !important;
-}
-input, textarea, select {
-    color: #111111 !important;
-    background-color: white !important;
-}
+input, textarea, select { color: #111111 !important; background-color: white !important; }
+div[data-testid="stTextInput"] input, div[data-testid="stTextArea"] textarea { color: #111111 !important; }
+textarea::placeholder, input::placeholder { color: #777777 !important; }
 </style>
 """, unsafe_allow_html=True)
 
 lang = st.sidebar.selectbox("Language / زبان", ["English", "اردو"])
 UR = (lang == "اردو")
+
 def T(en, ur):
     return ur if UR else en
 
@@ -227,7 +224,7 @@ except requests.exceptions.RequestException:
 except Exception as e:
     st.error(f"Something went wrong: {e}")
 
-# --- HUGGING FACE FEATURES - SAB SE NEECHE ---
+# --- HUGGING FACE FEATURES ---
 st.divider()
 st.subheader("🤗 Hugging Face Features")
 st.write("Hugging Face DistilBERT model is running inside your app - No API credits needed:")
@@ -249,26 +246,20 @@ if st.button("Check My Review Mood"):
                 st.error(f"Failed: {e}")
     else:
         st.warning("Please write a review first.")
-st.write("Translate to Urdu:")
-text_to_translate = st.text_input("Enter English text to translate", placeholder="The weather is good")
+
+st.write("Translate any English sentence to Urdu:")
+text_to_translate = st.text_input("Enter English text to translate", placeholder="I want to visit Murree tomorrow")
 if st.button("Translate to Urdu 🇵🇰"):
     if text_to_translate.strip():
         with st.spinner("Translating..."):
             try:
                 client = Groq(api_key=st.secrets["GROQ_API_KEY"])
-                resp = client.chat.completions.create(
-                    model="openai/gpt-oss-120b",
-                    messages=[
-                        {"role": "system", "content": "You are an English to Urdu translator. Translate only, output only Urdu translation in Urdu script, no English explanation."},
-                        {"role": "user", "content": f"Translate to Urdu: {text_to_translate}"}
-                    ],
-                    temperature=0.2, max_tokens=200)
+                resp = client.chat.completions.create(model="openai/gpt-oss-120b", messages=[{"role": "system", "content": "You are an English to Urdu translator. Translate only, output only Urdu translation in Urdu script, no English explanation."}, {"role": "user", "content": f"Translate to Urdu: {text_to_translate}"}], temperature=0.2, max_tokens=200)
                 st.success("Urdu Translation:")
                 st.markdown(f"### {resp.choices[0].message.content}")
             except Exception as e:
                 st.error(f"Failed: {e}")
     else:
-        st.warning("Please enter some text."
-
+        st.warning("Please enter some text.")
 st.divider()
 st.caption("WeatherWise Pakistan | AI-Powered Weather Forecasting & Travel Assistant")
