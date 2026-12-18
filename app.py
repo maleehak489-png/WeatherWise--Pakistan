@@ -206,9 +206,22 @@ try:
                 st.subheader(T("📊 Weather Comparison", "📊 موسم کا موازنہ"))
                 st.dataframe(comparison_df, use_container_width=True, hide_index=True)
                 st.subheader(T("🌡️ Temperature Comparison", "🌡️ درجہ حرارت کا موازنہ"))
-                comparison_chart = px.bar(comparison_df, x="Destination", y="Temperature (°C)", color="Destination", title="Temperature in Selected Destinations")
-                comparison_chart.update_layout(template="plotly_dark", paper_bgcolor="#142c48", plot_bgcolor="#142c48", font_color="white")
-                st.plotly_chart(comparison_chart, use_container_width=True)
+                   comparison_chart = px.bar(
+        comparison_df,
+        x="Destination",
+        y="Temperature (°C)",
+        color="Destination",
+        text="Temperature (°C)",
+        title="Temperature in Selected Destinations"
+    )
+    comparison_chart.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="#142c48",
+        plot_bgcolor="#142c48",
+        font_color="white",
+        yaxis=dict(zeroline=True, zerolinewidth=2)
+    )
+    comparison_chart.update_traces(texttemplate='%{text}°C', textposition='outside')
             except Exception as error:
                 st.error(T("Unable to compare destinations.", "موازنہ نہیں ہو سکا۔"))
                 st.exception(error)
