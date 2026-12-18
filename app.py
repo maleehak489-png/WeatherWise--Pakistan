@@ -1,37 +1,10 @@
-import joblib
 import streamlit as st
 import requests
+import requests as hf_requests
 import pandas as pd
 import plotly.express as px
-
+import joblib
 from groq import Groq
-# --- HUGGING FACE ---
-import requests as hf_requests
-
-def hf_sentiment(text):
-    try:
-        headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
-        url = "https://router.huggingface.co/hf-inference/models/distilbert/distilbert-base-uncased-finetuned-sst-2-english"
-        r = hf_requests.post(url, headers=headers, json={"inputs": text}, timeout=30)
-        data = r.json()
-        if isinstance(data, dict):
-            return f"HF says: {data.get('error', data)}", 0
-        result = data[0]
-        best = max(result, key=lambda x: x["score"])
-        return best["label"], best["score"]
-    except Exception as e:
-        return "Error", 0
-
-def hf_sentiment(text):
-    try:
-        headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
-        url = "https://router.huggingface.co/hf-inference/models/distilbert/distilbert-base-uncased-finetuned-sst-2-english"
-        r = hf_requests.post(url, headers=headers, json={"inputs": text}, timeout=30)
-        result = r.json()[0]
-        best = max(result, key=lambda x: x["score"])
-        return best["label"], best["score"]
-    except Exception as e:
-        return "Error", 0
 
 st.set_page_config(page_title="WeatherWise Pakistan", page_icon="🌤️", layout="wide")
 
@@ -247,7 +220,7 @@ except requests.exceptions.RequestException:
     st.error(T("Unable to connect to the weather service.", "موسم کی سروس سے رابطہ نہیں ہو سکا۔"))
 except Exception as e:
     st.error(f"Something went wrong: {e}")
-st.divider()
+
 st.divider()
 st.subheader("🤗 Hugging Face Features")
 st.write("Translate any travel advice to Urdu using Hugging Face:")
@@ -255,9 +228,18 @@ text_to_translate = st.text_input("Enter English text to translate", placeholder
 if st.button("Translate to Urdu 🇵🇰"):
     if text_to_translate.strip():
         with st.spinner("Translating with Hugging Face..."):
-            urdu_text = hf_translate_to_urdu(text_to_translate)
-        st.success("Urdu Translation:")
-        st.markdown(f"### {urdu_text}")
+            try:
+                headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
+                url = "https://router.huggingface.co/hf-inference/models/Helsinki-NLP/opus-mt-en-ur"
+                r = hf_requests.post(url, headers=headers, json={"inputs": text_to_translate}, timeout=30)
+                data = r.json()
+                if isinstance(data, dict):
+                    st.warning(f"HF says: {data.get('error', data)} - Wait 20 sec and try again")
+                else:
+                    st.success("Urdu Translation:")
+                    st.markdown(f"### {data[0]['translation_text']}")
+            except Exception as e:
+                st.error(f"Translation failed: {e}")
     else:
         st.warning("Please enter some text.")
 st.divider()
@@ -266,11 +248,22 @@ review = st.text_area("Write your travel review", placeholder="Hunza was beautif
 if st.button("Check My Review Mood"):
     if review.strip():
         with st.spinner("Analysing with Hugging Face..."):
-            label, score = hf_sentiment(review)
-        if label == "POSITIVE":
-            st.success(f"😊 Positive Review! Confidence: {score*100:.1f}%")
-        else:
-            st.error(f"😔 Negative Review! Confidence: {score*100:.1f}%")
+            try:
+                headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
+                url = "https://router.huggingface.co/hf-inference/models/distilbert/distilbert-base-uncased-finetuned-sst-2-english"
+                r = hf_requests.post(url, headers=headers, json={"inputs": review}, timeout=30)
+                data = r.json()
+                if isinstance(data, dict):
+                    st.warning(f"HF says: {data.get('error', data)} - Wait 20 sec and try again")
+                else:
+                    best = max(data[0], key=lambda x: x["score"])
+                    if best["label"] == "POSITIVE":
+                        st.success(f"😊 Positive Review! Confidence: {best['score']*100:.1f}%")
+                    else:
+                        st.error(f"😔 Negative Review! Confidence: {best['score']*100:.1f}%")
+            except Exception as e:
+                st.error(f"Failed: {e}")
     else:
         st.warning("Please write a review first.")
+st.divider()
 st.caption("WeatherWise Pakistan | AI-Powered Weather Forecasting & Travel Assistant")
