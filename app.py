@@ -268,8 +268,7 @@ if st.button("Translate to Urdu 🇵🇰"):
             except Exception as e:
                 st.error(f"Failed: {e}")
     else:
-        st.warning("Please enter some text.")
-}
+        st.warning("Please enter some text."
 
 st.divider()
 st.caption("WeatherWise Pakistan | AI-Powered Weather Forecasting & Travel Assistant")
