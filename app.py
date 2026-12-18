@@ -250,13 +250,25 @@ if st.button("Check My Review Mood"):
     else:
         st.warning("Please write a review first.")
 st.write("Translate to Urdu:")
-urdu_dict = {
-    "the weather is good": "موسم اچھا ہے",
-    "the weather is pleasant today": "آج موسم خوشگوار ہے",
-    "hunza is beautiful": "ہنزہ بہت خوبصورت ہے",
-    "travel is safe": "سفر محفوظ ہے",
-    "it is cold": "سردی ہے",
-    "it is raining": "بارش ہو رہی ہے"
+text_to_translate = st.text_input("Enter English text to translate", placeholder="The weather is good")
+if st.button("Translate to Urdu 🇵🇰"):
+    if text_to_translate.strip():
+        with st.spinner("Translating..."):
+            try:
+                client = Groq(api_key=st.secrets["GROQ_API_KEY"])
+                resp = client.chat.completions.create(
+                    model="openai/gpt-oss-120b",
+                    messages=[
+                        {"role": "system", "content": "You are an English to Urdu translator. Translate only, output only Urdu translation in Urdu script, no English explanation."},
+                        {"role": "user", "content": f"Translate to Urdu: {text_to_translate}"}
+                    ],
+                    temperature=0.2, max_tokens=200)
+                st.success("Urdu Translation:")
+                st.markdown(f"### {resp.choices[0].message.content}")
+            except Exception as e:
+                st.error(f"Failed: {e}")
+    else:
+        st.warning("Please enter some text.")
 }
 text_to_translate = st.text_input("Enter English text to translate", placeholder="The weather is good")
 if st.button("Translate to Urdu 🇵🇰"):
