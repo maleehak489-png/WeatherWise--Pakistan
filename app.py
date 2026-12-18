@@ -4,6 +4,28 @@ import requests
 import pandas as pd
 import plotly.express as px
 from groq import Groq
+# --- HUGGING FACE ---
+import requests as hf_requests
+
+def hf_translate_to_urdu(text):
+    try:
+        headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
+        url = "https://api-inference.huggingface.co/models/Helsinki-NLP/opus-mt-en-ur"
+        r = hf_requests.post(url, headers=headers, json={"inputs": text}, timeout=30)
+        return r.json()[0]["translation_text"]
+    except Exception as e:
+        return f"Translation failed: {e}"
+
+def hf_sentiment(text):
+    try:
+        headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
+        url = "https://api-inference.huggingface.co/models/distilbert/distilbert-base-uncased-finetuned-sst-2-english"
+        r = hf_requests.post(url, headers=headers, json={"inputs": text}, timeout=30)
+        result = r.json()[0]
+        best = max(result, key=lambda x: x["score"])
+        return best["label"], best["score"]
+    except Exception as e:
+        return "Error", 0
 
 st.set_page_config(page_title="WeatherWise Pakistan", page_icon="🌤️", layout="wide")
 
@@ -220,4 +242,29 @@ except requests.exceptions.RequestException:
 except Exception as e:
     st.error(f"Something went wrong: {e}")
 st.divider()
+st.divider()
+st.subheader("🤗 Hugging Face Features")
+st.write("Translate any travel advice to Urdu using Hugging Face:")
+text_to_translate = st.text_input("Enter English text to translate", placeholder="The weather is pleasant today")
+if st.button("Translate to Urdu 🇵🇰"):
+    if text_to_translate.strip():
+        with st.spinner("Translating with Hugging Face..."):
+            urdu_text = hf_translate_to_urdu(text_to_translate)
+        st.success("Urdu Translation:")
+        st.markdown(f"### {urdu_text}")
+    else:
+        st.warning("Please enter some text.")
+st.divider()
+st.write("Share your travel experience, we will check if it is Positive or Negative:")
+review = st.text_area("Write your travel review", placeholder="Hunza was beautiful and weather was amazing!")
+if st.button("Check My Review Mood"):
+    if review.strip():
+        with st.spinner("Analysing with Hugging Face..."):
+            label, score = hf_sentiment(review)
+        if label == "POSITIVE":
+            st.success(f"😊 Positive Review! Confidence: {score*100:.1f}%")
+        else:
+            st.error(f"😔 Negative Review! Confidence: {score*100:.1f}%")
+    else:
+        st.warning("Please write a review first.")
 st.caption("WeatherWise Pakistan | AI-Powered Weather Forecasting & Travel Assistant")
