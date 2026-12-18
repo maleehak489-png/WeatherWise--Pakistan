@@ -3,18 +3,24 @@ import streamlit as st
 import requests
 import pandas as pd
 import plotly.express as px
+
 from groq import Groq
 # --- HUGGING FACE ---
 import requests as hf_requests
 
-def hf_translate_to_urdu(text):
+def hf_sentiment(text):
     try:
         headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
-        url = "https://router.huggingface.co/hf-inference/models/Helsinki-NLP/opus-mt-en-ur"
+        url = "https://router.huggingface.co/hf-inference/models/distilbert/distilbert-base-uncased-finetuned-sst-2-english"
         r = hf_requests.post(url, headers=headers, json={"inputs": text}, timeout=30)
-        return r.json()[0]["translation_text"]
+        data = r.json()
+        if isinstance(data, dict):
+            return f"HF says: {data.get('error', data)}", 0
+        result = data[0]
+        best = max(result, key=lambda x: x["score"])
+        return best["label"], best["score"]
     except Exception as e:
-        return f"Translation failed: {e}"
+        return "Error", 0
 
 def hf_sentiment(text):
     try:
