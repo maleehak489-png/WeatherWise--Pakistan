@@ -6,3 +6,5 @@ scikit-learn
 numpy
 groq
 plotly
+transformers
+torch
