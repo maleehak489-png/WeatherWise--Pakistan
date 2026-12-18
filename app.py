@@ -9,6 +9,21 @@ st.set_page_config(page_title="WeatherWise Pakistan", page_icon="🌤️", layou
 
 st.markdown("""
 <style>
+div[data-testid="stAlert"] * {
+    color: #111111 !important;
+}
+div[data-testid="stSuccess"] *, div[data-testid="stWarning"] *, div[data-testid="stError"] *, div[data-testid="stInfo"] * {
+    color: #111111 !important;
+}
+div.stButton > button {
+    background-color: #38bdf8;
+    color: #07172b;
+    border-radius: 10px;
+    font-weight: bold;
+}
+div[data-testid="stAlert"] * {
+    color: #111111 !important;
+}
 .stApp { background: linear-gradient(135deg, #0b172a, #142c48); color: white; }
 h1, h2, h3, p, label { color: white !important; }
 div[data-testid="stMetric"] { background-color: #1c3552; padding: 20px; border-radius: 15px; }
