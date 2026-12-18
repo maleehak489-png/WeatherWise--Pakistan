@@ -270,15 +270,6 @@ if st.button("Translate to Urdu 🇵🇰"):
     else:
         st.warning("Please enter some text.")
 }
-text_to_translate = st.text_input("Enter English text to translate", placeholder="The weather is good")
-if st.button("Translate to Urdu 🇵🇰"):
-    key = text_to_translate.strip().lower()
-    if key in urdu_dict:
-        st.success("Urdu Translation:")
-        st.markdown(f"### {urdu_dict[key]}")
-    elif key == "":
-        st.warning("Please enter some text.")
-    else:
-        st.info("Try one of these: The weather is good / Hunza is beautiful / It is cold")
+
 st.divider()
 st.caption("WeatherWise Pakistan | AI-Powered Weather Forecasting & Travel Assistant")
