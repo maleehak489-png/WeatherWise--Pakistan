@@ -17,6 +17,7 @@ div[data-testid="stSuccess"] *, div[data-testid="stWarning"] *, div[data-testid=
 }
 div.stButton > button {
     background-color: #38bdf8;
+    
     color: #07172b;
     border-radius: 10px;
     font-weight: bold;
@@ -100,6 +101,31 @@ try:
         weather = get_weather_data(city)
     current = weather["current"]
     daily = weather["daily"]
+    # --- MAP + PICTURES PART ---
+
+city_images = {
+    "Hunza": "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1000",
+    "Skardu": "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1000",
+    "Naran": "https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?w=1000",
+    "Murree": "https://images.unsplash.com/photo-1441974231531-c6227db76b6e?w=1000",
+    "Swat": "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1000",
+    "Gilgit": "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=1000",
+    "Islamabad": "https://images.unsplash.com/photo-1570018144715-43110363e3c3?w=1000",
+    "Lahore": "https://images.unsplash.com/photo-1582510003544-4d00b7f74220?w=1000",
+    "Karachi": "https://images.unsplash.com/photo-1533105079780-92b9be482077?w=1000",
+    "Chitral": "https://images.unsplash.com/photo-1483729558449-99ef09a8c325?w=1000"
+}
+
+st.image(city_images[city], caption=f"Beautiful view of {city} 🏔️", use_container_width=True)
+
+st.subheader(f"🗺️ Live Map - {city}")
+
+lat, lon = cities[city]
+map_data = pd.DataFrame([{"lat": lat, "lon": lon}])
+st.map(map_data, zoom=10)
+st.caption(f"📍 Location: {lat}, {lon} - {city}, Pakistan")
+
+# --- MAP + PICTURES PART END ---
     st.subheader(T(f"📍 Weather in {city}, Pakistan", f"📍 {city}، پاکستان میں موسم"))
     condition = get_weather(current["weather_code"])
     st.markdown(f"### {condition}")
