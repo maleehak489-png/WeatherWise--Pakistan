@@ -10,7 +10,7 @@ import requests as hf_requests
 def hf_translate_to_urdu(text):
     try:
         headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
-        url = "https://api-inference.huggingface.co/models/Helsinki-NLP/opus-mt-en-ur"
+        url = "https://router.huggingface.co/hf-inference/models/Helsinki-NLP/opus-mt-en-ur"
         r = hf_requests.post(url, headers=headers, json={"inputs": text}, timeout=30)
         return r.json()[0]["translation_text"]
     except Exception as e:
@@ -19,7 +19,7 @@ def hf_translate_to_urdu(text):
 def hf_sentiment(text):
     try:
         headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
-        url = "https://api-inference.huggingface.co/models/distilbert/distilbert-base-uncased-finetuned-sst-2-english"
+        url = "https://router.huggingface.co/hf-inference/models/distilbert/distilbert-base-uncased-finetuned-sst-2-english"
         r = hf_requests.post(url, headers=headers, json={"inputs": text}, timeout=30)
         result = r.json()[0]
         best = max(result, key=lambda x: x["score"])
