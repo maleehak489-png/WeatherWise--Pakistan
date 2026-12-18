@@ -206,7 +206,7 @@ try:
                 st.subheader(T("📊 Weather Comparison", "📊 موسم کا موازنہ"))
                 st.dataframe(comparison_df, use_container_width=True, hide_index=True)
                 st.subheader(T("🌡️ Temperature Comparison", "🌡️ درجہ حرارت کا موازنہ"))
-                                 st.bar_chart(comparison_df, x="Destination", y="Temperature (°C)")           
+                                    
                 comparison_chart = px.bar(
                     comparison_df,
                     x="Destination",
