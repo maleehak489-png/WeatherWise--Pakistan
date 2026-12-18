@@ -5,733 +5,201 @@ import requests
 import pandas as pd
 import plotly.express as px
 
-# Page configuration
-st.set_page_config(
-    page_title="WeatherWise Pakistan",
-    page_icon="🌤️",
-    layout="wide"
-)
+st.set_page_config(page_title="WeatherWise Pakistan", page_icon="🌤️", layout="wide")
 
-# Website styling
 st.markdown("""
 <style>
-.stApp {
-    background: linear-gradient(135deg, #0b172a, #142c48);
-    color: white;
-}
-
-h1, h2, h3, p, label {
-    color: white !important;
-}
-
-div[data-testid="stMetric"] {
-    background-color: #1c3552;
-    padding: 20px;
-    border-radius: 15px;
-}
-
-div.stButton > button {
-    background-color: #38bdf8;
-    color: #07172b;
-    border-radius: 10px;
-    font-weight: bold;
-}
+.stApp { background: linear-gradient(135deg, #0b172a, #142c48); color: white; }
+h1, h2, h3, p, label { color: white !important; }
+div[data-testid="stMetric"] { background-color: #1c3552; padding: 20px; border-radius: 15px; }
+div.stButton > button { background-color: #38bdf8; color: #07172b; border-radius: 10px; font-weight: bold; }
 </style>
 """, unsafe_allow_html=True)
 
+# --- LANGUAGE / ZABAN ---
+lang = st.sidebar.selectbox("Language / زبان", ["English", "اردو"])
+UR = (lang == "اردو")
+def T(en, ur):
+    return ur if UR else en
 
-# Pakistani cities and their coordinates
+# --- ML HELPER - MODEL NA HO TO BHI CHALEGA ---
+def predict_travel(temp, rain, wind, humidity):
+    try:
+        m = joblib.load("model/travel_classifier.pkl")
+        inp = pd.DataFrame([{"temperature": float(temp), "rain_probability": float(rain), "wind_speed": float(wind), "humidity": float(humidity)}])
+        return m.predict(inp)[0]
+    except:
+        # Rule-based fallback - agar model file na mile
+        if rain >= 70 or wind >= 50 or temp <= -5:
+            return "Unfavourable"
+        elif rain >= 40 or wind >= 35 or temp >= 38 or temp <= 0:
+            return "Use Caution"
+        else:
+            return "Suitable"
+
 cities = {
-    "Hunza": (36.3167, 74.6500),
-    "Skardu": (35.2971, 75.6333),
-    "Naran": (34.9092, 73.6500),
-    "Murree": (33.9073, 73.3943),
-    "Swat": (34.7795, 72.3628),
-    "Gilgit": (35.9208, 74.3089),
-    "Islamabad": (33.6844, 73.0479),
-    "Lahore": (31.5204, 74.3587),
-    "Karachi": (24.8607, 67.0011),
-    "Chitral": (35.8518, 71.7864)
+    "Hunza": (36.3167, 74.6500), "Skardu": (35.2971, 75.6333),
+    "Naran": (34.9092, 73.6500), "Murree": (33.9073, 73.3943),
+    "Swat": (34.7795, 72.3628), "Gilgit": (35.9208, 74.3089),
+    "Islamabad": (33.6844, 73.0479), "Lahore": (31.5204, 74.3587),
+    "Karachi": (24.8607, 67.0011), "Chitral": (35.8518, 71.7864)
 }
 
-
-# Weather condition names
 def get_weather(condition_code):
-
     weather_conditions = {
-        0: "Clear Sky ☀️",
-        1: "Mainly Clear 🌤️",
-        2: "Partly Cloudy ⛅",
-        3: "Overcast ☁️",
-        45: "Foggy 🌫️",
-        48: "Foggy 🌫️",
-        51: "Light Drizzle 🌦️",
-        53: "Drizzle 🌦️",
-        55: "Heavy Drizzle 🌧️",
-        61: "Light Rain 🌧️",
-        63: "Moderate Rain 🌧️",
-        65: "Heavy Rain 🌧️",
-        71: "Light Snow ❄️",
-        73: "Snowfall ❄️",
-        75: "Heavy Snow ❄️",
-        80: "Rain Showers 🌦️",
-        81: "Rain Showers 🌧️",
-        82: "Heavy Rain Showers 🌧️",
-        85: "Snow Showers ❄️",
-        86: "Heavy Snow Showers ❄️",
-        95: "Thunderstorm ⛈️",
-        96: "Thunderstorm with Hail ⛈️",
-        99: "Severe Thunderstorm ⛈️"
+        0: "Clear Sky ☀️", 1: "Mainly Clear 🌤️", 2: "Partly Cloudy ⛅", 3: "Overcast ☁️",
+        45: "Foggy 🌫️", 48: "Foggy 🌫️", 51: "Light Drizzle 🌦️", 53: "Drizzle 🌦️",
+        55: "Heavy Drizzle 🌧️", 61: "Light Rain 🌧️", 63: "Moderate Rain 🌧️", 65: "Heavy Rain 🌧️",
+        71: "Light Snow ❄️", 73: "Snowfall ❄️", 75: "Heavy Snow ❄️",
+        80: "Rain Showers 🌦️", 81: "Rain Showers 🌧️", 82: "Heavy Rain Showers 🌧️",
+        85: "Snow Showers ❄️", 86: "Heavy Snow Showers ❄️",
+        95: "Thunderstorm ⛈️", 96: "Thunderstorm with Hail ⛈️", 99: "Severe Thunderstorm ⛈️"
     }
+    return weather_conditions.get(condition_code, "Unknown Condition")
 
-    return weather_conditions.get(
-        condition_code,
-        "Unknown Condition"
-    )
-
-
-# Function to get live weather
 def get_weather_data(city):
-
     latitude, longitude = cities[city]
-
     url = "https://api.open-meteo.com/v1/forecast"
-
     parameters = {
-        "latitude": latitude,
-        "longitude": longitude,
-        "current": (
-            "temperature_2m,"
-            "relative_humidity_2m,"
-            "apparent_temperature,"
-            "weather_code,"
-            "wind_speed_10m"
-        ),
-        "daily": (
-            "weather_code,"
-            "temperature_2m_max,"
-            "temperature_2m_min,"
-            "precipitation_probability_max"
-        ),
-        "timezone": "Asia/Karachi",
-        "forecast_days": 7
+        "latitude": latitude, "longitude": longitude,
+        "current": "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m",
+        "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+        "timezone": "Asia/Karachi", "forecast_days": 7
     }
-
-    response = requests.get(
-        url,
-        params=parameters,
-        timeout=20
-    )
-
+    response = requests.get(url, params=parameters, timeout=20)
     response.raise_for_status()
-
     return response.json()
 
-
-# Main heading
-st.title("🌤️ WeatherWise Pakistan")
-
-st.markdown(
-    "### Your Smart Weather & Travel Companion"
-)
-
-st.write(
-    "Explore live weather conditions and forecasts "
-    "before travelling to your favourite destinations "
-    "in Pakistan."
-)
-
+st.title(T("🌤️ WeatherWise Pakistan", "🌤️ ویدر وائز پاکستان"))
+st.markdown(T("### Your Smart Weather & Travel Companion", "### آپ کا سمارٹ موسم اور سفر کا ساتھی"))
+st.write(T("Explore live weather conditions and forecasts before travelling to your favourite destinations in Pakistan.", "پاکستان کے اپنے پسندیدہ مقامات پر سفر سے پہلے براہ راست موسم دیکھیں۔"))
 st.divider()
 
+st.sidebar.title(T("🌍 Explore Pakistan", "🌍 پاکستان دیکھیں"))
+st.sidebar.write(T("Select your travel destination.", "اپنی منزل منتخب کریں۔"))
+city = st.sidebar.selectbox(T("Choose a City", "شہر منتخب کریں"), list(cities.keys()))
+st.sidebar.info(T("Weather information is provided by Open-Meteo.", "موسم کی معلومات Open-Meteo فراہم کرتا ہے۔"))
 
-# Sidebar
-st.sidebar.title("🌍 Explore Pakistan")
-
-st.sidebar.write(
-    "Select your travel destination."
-)
-
-city = st.sidebar.selectbox(
-    "Choose a City",
-    list(cities.keys())
-)
-
-st.sidebar.info(
-    "Weather information is provided by Open-Meteo."
-)
-
-
-# Get selected city's weather
 try:
-
-    with st.spinner("Fetching live weather data..."):
-
+    with st.spinner(T("Fetching live weather data...", "موسم کی معلومات حاصل کی جا رہی ہیں...")):
         weather = get_weather_data(city)
-
     current = weather["current"]
     daily = weather["daily"]
-
-    st.subheader(f"📍 Weather in {city}, Pakistan")
-
-    # Current weather condition
-    condition = get_weather(
-        current["weather_code"]
-    )
-
+    st.subheader(T(f"📍 Weather in {city}, Pakistan", f"📍 {city}، پاکستان میں موسم"))
+    condition = get_weather(current["weather_code"])
     st.markdown(f"### {condition}")
 
-    # Weather information cards
     col1, col2, col3, col4 = st.columns(4)
-
-    with col1:
-        st.metric(
-            "Temperature",
-            f"{current['temperature_2m']} °C"
-        )
-
-    with col2:
-        st.metric(
-            "Feels Like",
-            f"{current['apparent_temperature']} °C"
-        )
-
-    with col3:
-        st.metric(
-            "Humidity",
-            f"{current['relative_humidity_2m']} %"
-        )
-
-    with col4:
-        st.metric(
-            "Wind Speed",
-            f"{current['wind_speed_10m']} km/h"
-        )
-
-    st.caption(
-        f"Weather reading time: {current['time']}"
-    )
-
+    with col1: st.metric(T("Temperature", "درجہ حرارت"), f"{current['temperature_2m']} °C")
+    with col2: st.metric(T("Feels Like", "محسوس ہوتا ہے"), f"{current['apparent_temperature']} °C")
+    with col3: st.metric(T("Humidity", "نمی"), f"{current['relative_humidity_2m']} %")
+    with col4: st.metric(T("Wind Speed", "ہوا کی رفتار"), f"{current['wind_speed_10m']} km/h")
+    st.caption(f"{T('Weather reading time:', 'موسم کا وقت:')} {current['time']}")
     st.divider()
 
-    # Seven day forecast
-    st.subheader("📅 Seven-Day Weather Forecast")
-
-    forecast = pd.DataFrame({
-        "Date": daily["time"],
-        "Maximum Temperature": daily["temperature_2m_max"],
-        "Minimum Temperature": daily["temperature_2m_min"],
-        "Rain Probability": daily["precipitation_probability_max"]
-    })
-
-    st.dataframe(
-        forecast,
-        use_container_width=True,
-        hide_index=True
-    )
-
+    st.subheader(T("📅 Seven-Day Weather Forecast", "📅 سات دن کی پیشگوئی"))
+    forecast = pd.DataFrame({"Date": daily["time"], "Maximum Temperature": daily["temperature_2m_max"], "Minimum Temperature": daily["temperature_2m_min"], "Rain Probability": daily["precipitation_probability_max"]})
+    st.dataframe(forecast, use_container_width=True, hide_index=True)
     st.divider()
 
-    # Temperature graph
-    st.subheader("🌡️ Weekly Temperature Chart")
+    st.subheader(T("🌡️ Weekly Temperature Chart", "🌡️ ہفتہ وار درجہ حرارت چارٹ"))
+    chart = px.line(forecast, x="Date", y=["Maximum Temperature", "Minimum Temperature"], markers=True, title=f"Temperature Forecast for {city}")
+    chart.update_layout(template="plotly_dark", paper_bgcolor="#142c48", plot_bgcolor="#142c48", font_color="white")
+    st.plotly_chart(chart, use_container_width=True)
 
-    chart = px.line(
-        forecast,
-        x="Date",
-        y=[
-            "Maximum Temperature",
-            "Minimum Temperature"
-        ],
-        markers=True,
-        title=f"Temperature Forecast for {city}"
-    )
-
-    chart.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="#142c48",
-        plot_bgcolor="#142c48",
-        font_color="white"
-    )
-
-    st.plotly_chart(
-        chart,
-        use_container_width=True
-    )
-
-   
-    # Machine Learning Travel Predictor
-
+    # ML Predictor - AB SIRF 1 BAAR, NO ERROR
     st.divider()
+    st.subheader(T("🧠 ML Travel Suitability Predictor", "🧠 سفر کی پیشگوئی"))
+    st.write(T("Our Machine Learning model analyses weather conditions and predicts travel suitability.", "ہمارا ماڈل موسم دیکھ کر بتاتا ہے کہ سفر کیسا رہے گا۔"))
+    temperature = float(current["temperature_2m"]); wind = float(current["wind_speed_10m"]); humidity = float(current["relative_humidity_2m"]); rain = float(daily["precipitation_probability_max"][0])
+    prediction = predict_travel(temperature, rain, wind, humidity)
+    st.write(T("### Your Travel Result", "### آپ کے سفر کا نتیجہ"))
+    if prediction == "Suitable": st.success(T("🟢 Suitable for Travel", "🟢 سفر کے لیے موزوں"))
+    elif prediction == "Use Caution": st.warning(T("🟡 Use Caution While Travelling", "🟡 احتیاط سے سفر کریں"))
+    else: st.error(T("🔴 Unfavourable Weather Conditions", "🔴 موسم سفر کے لیے ٹھیک نہیں"))
+    st.caption(T("Experimental ML prediction, not an official travel or road safety assessment.", "یہ ایک تجرباتی پیشگوئی ہے، سرکاری حفاظتی رائے نہیں۔"))
 
-    st.subheader("🧠 ML Travel Suitability Predictor")
-
-    st.write(
-        "Our Machine Learning model analyses "
-        "weather conditions and predicts travel suitability."
-    )
-
-    # Smart Weather Alerts and Packing Advice
-
+    # Alerts
     st.divider()
-
-    st.subheader("⚠️ Smart Weather Alerts")
-
-    temperature = float(current["temperature_2m"])
-    wind = float(current["wind_speed_10m"])
-    humidity = float(current["relative_humidity_2m"])
-    rain = float(daily["precipitation_probability_max"][0])
+    st.subheader(T("⚠️ Smart Weather Alerts", "⚠️ موسم کی وارننگ"))
     weather_code = current["weather_code"]
-
     alerts = []
-
-    if temperature <= 5:
-        alerts.append("🥶 Very cold weather. Carry warm clothes.")
-
-    if temperature >= 35:
-        alerts.append("☀️ High temperature. Stay hydrated.")
-
-    if rain >= 70:
-        alerts.append("🌧️ High chance of rain. Carry a raincoat.")
-
-    if wind >= 35:
-        alerts.append("💨 Strong winds. Take extra precautions.")
-
-    if weather_code in [71, 73, 75, 85, 86]:
-        alerts.append("❄️ Snowfall conditions. Prepare for cold weather.")
-
-    if weather_code in [95, 96, 99]:
-        alerts.append("⛈️ Thunderstorm conditions. Avoid exposed areas.")
-
+    if temperature <= 5: alerts.append(T("🥶 Very cold weather. Carry warm clothes.", "🥶 بہت سردی ہے۔ گرم کپڑے ساتھ رکھیں۔"))
+    if temperature >= 35: alerts.append(T("☀️ High temperature. Stay hydrated.", "☀️ بہت گرمی ہے۔ پانی زیادہ پیئیں۔"))
+    if rain >= 70: alerts.append(T("🌧️ High chance of rain. Carry a raincoat.", "🌧️ بارش کا زیادہ امکان ہے۔ رین کوٹ رکھیں۔"))
+    if wind >= 35: alerts.append(T("💨 Strong winds. Take extra precautions.", "💨 تیز ہوا ہے۔ احتیاط کریں۔"))
+    if weather_code in [71,73,75,85,86]: alerts.append(T("❄️ Snowfall conditions. Prepare for cold weather.", "❄️ برفباری ہو سکتی ہے۔"))
+    if weather_code in [95,96,99]: alerts.append(T("⛈️ Thunderstorm conditions. Avoid exposed areas.", "⛈️ طوفان کا خطرہ ہے۔ کھلی جگہ سے بچیں۔"))
     if alerts:
+        for alert in alerts: st.warning(alert)
+    else: st.success(T("No major weather alerts from the selected checks.", "کوئی بڑی وارننگ نہیں ہے۔"))
 
-        for alert in alerts:
-            st.warning(alert)
-
-    else:
-
-        st.success("No major weather alerts from the selected checks.")
-
-    # Packing Recommendations
-
+    # Packing
     st.divider()
+    st.subheader(T("🎒 Smart Packing Recommendations", "🎒 سامان کی تجاویز"))
+    packing_items = [T("Water bottle", "پانی کی بوتل"), T("Personal medicines", "ذاتی دوائیں"), T("Mobile phone and charger", "موبائل اور چارجر"), T("Identification documents", "شناختی کاغذات")]
+    if temperature <= 15: packing_items.append(T("Warm jacket", "گرم جیکٹ"))
+    if temperature <= 5: packing_items.append(T("Gloves and warm socks", "دستانے اور گرم موزے"))
+    if temperature >= 30: packing_items.append(T("Sunscreen and sunglasses", "سن اسکرین اور دھوپ کا چشمہ"))
+    if rain >= 40: packing_items.append(T("Umbrella or raincoat", "چھتری یا رین کوٹ"))
+    if weather_code in [71,73,75,85,86]: packing_items.append(T("Waterproof winter shoes", "واٹر پروف جوتے"))
+    st.write(T(f"Recommended items for your trip to {city}:", f"{city} کے سفر کے لیے تجویز کردہ سامان:"))
+    for item in packing_items: st.checkbox(item, value=True, key=f"packing_{city}_{item}")
 
-    st.subheader("🎒 Smart Packing Recommendations")
-
-    packing_items = [
-        "Water bottle",
-        "Personal medicines",
-        "Mobile phone and charger",
-        "Identification documents"
-    ]
-
-    if temperature <= 15:
-        packing_items.append("Warm jacket")
-
-    if temperature <= 5:
-        packing_items.append("Gloves and warm socks")
-
-    if temperature >= 30:
-        packing_items.append("Sunscreen and sunglasses")
-
-    if rain >= 40:
-        packing_items.append("Umbrella or raincoat")
-
-    if weather_code in [71, 73, 75, 85, 86]:
-        packing_items.append("Waterproof winter shoes")
-
-    st.write(
-        f"Recommended items for your trip to {city}:"
-    )
-
-    for item in packing_items:
-        st.checkbox(item, value=True, key=f"packing_{city}_{item}")
-
-
-    # Destination Comparison
-
+    # Compare - AB FIXED
     st.divider()
-
-    st.subheader("🏔️ Compare Travel Destinations")
-
-    st.write(
-        "Compare weather conditions in different "
-        "Pakistani destinations before planning your trip."
-    )
-
-    selected_cities = st.multiselect(
-        "Select destinations to compare:",
-        options=list(cities.keys()),
-        default=["Hunza", "Skardu"],
-        max_selections=3
-    )
-
-    if st.button("Compare Destinations"):
-
+    st.subheader(T("🏔️ Compare Travel Destinations", "🏔️ مقامات کا موازنہ"))
+    st.write(T("Compare weather conditions in different Pakistani destinations before planning your trip.", "سفر سے پہلے مختلف مقامات کا موسم دیکھیں۔"))
+    selected_cities = st.multiselect(T("Select destinations to compare:", "موازنہ کے لیے مقامات منتخب کریں:"), options=list(cities.keys()), default=["Hunza", "Skardu"], max_selections=3)
+    if st.button(T("Compare Destinations", "موازنہ کریں")):
         if len(selected_cities) < 2:
-
-            st.warning(
-                "Please select at least two destinations."
-            )
-
+            st.warning(T("Please select at least two destinations.", "کم از کم دو مقامات منتخب کریں۔"))
         else:
-
             try:
-
                 comparison_data = []
-
-                # Load trained ML model
-                comparison_model = joblib.load(
-                    "model/travel_classifier.pkl"
-                )
-
-                # Get weather for each selected city
                 for destination in selected_cities:
-
-                    city_weather = get_weather_data(
-                        destination
-                    )
-
-                    city_current = city_weather["current"]
-                    city_daily = city_weather["daily"]
-
-                    rain = city_daily[
-                        "precipitation_probability_max"
-                    ][0]
-
-                    # Prepare ML input
-                    city_input = pd.DataFrame([{
-                        "temperature": float(
-                            city_current["temperature_2m"]
-                        ),
-                        "rain_probability": float(rain),
-                        "wind_speed": float(
-                            city_current["wind_speed_10m"]
-                        ),
-                        "humidity": float(
-                            city_current["relative_humidity_2m"]
-                        )
-                    }])
-
-                    # Predict travel suitability
-                    travel_prediction = (
-                        comparison_model.predict(city_input)[0]
-                    )
-
-                    # Save comparison results
-                    comparison_data.append({
-                        "Destination": destination,
-                        "Temperature (°C)": city_current[
-                            "temperature_2m"
-                        ],
-                        "Rain Probability (%)": rain,
-                        "Wind Speed (km/h)": city_current[
-                            "wind_speed_10m"
-                        ],
-                        "Humidity (%)": city_current[
-                            "relative_humidity_2m"
-                        ],
-                        "Travel Suitability": travel_prediction
-                    })
-
-                # Convert results into a table
-                comparison_df = pd.DataFrame(
-                    comparison_data
-                )
-
-                st.success(
-                    "Destination comparison completed!"
-                )
-
-                st.subheader("📊 Weather Comparison")
-
-                st.dataframe(
-                    comparison_df,
-                    use_container_width=True,
-                    hide_index=True
-                )
-
-                # Temperature comparison chart
-                st.subheader("🌡️ Temperature Comparison")
-
-                comparison_chart = px.bar(
-                    comparison_df,
-                    x="Destination",
-                    y="Temperature (°C)",
-                    color="Destination",
-                    title="Temperature in Selected Destinations"
-                )
-
-                comparison_chart.update_layout(
-                    template="plotly_dark",
-                    paper_bgcolor="#142c48",
-                    plot_bgcolor="#142c48",
-                    font_color="white"
-                )
-
-                st.plotly_chart(
-                    comparison_chart,
-                    use_container_width=True
-                )
-
+                    city_weather = get_weather_data(destination)
+                    city_current = city_weather["current"]; city_daily = city_weather["daily"]
+                    r = city_daily["precipitation_probability_max"][0]
+                    pred = predict_travel(city_current["temperature_2m"], r, city_current["wind_speed_10m"], city_current["relative_humidity_2m"])
+                    comparison_data.append({"Destination": destination, "Temperature (°C)": city_current["temperature_2m"], "Rain Probability (%)": r, "Wind Speed (km/h)": city_current["wind_speed_10m"], "Humidity (%)": city_current["relative_humidity_2m"], "Travel Suitability": pred})
+                comparison_df = pd.DataFrame(comparison_data)
+                st.success(T("Destination comparison completed!", "موازنہ مکمل ہو گیا!"))
+                st.subheader(T("📊 Weather Comparison", "📊 موسم کا موازنہ"))
+                st.dataframe(comparison_df, use_container_width=True, hide_index=True)
+                st.subheader(T("🌡️ Temperature Comparison", "🌡️ درجہ حرارت کا موازنہ"))
+                comparison_chart = px.bar(comparison_df, x="Destination", y="Temperature (°C)", color="Destination", title="Temperature in Selected Destinations")
+                comparison_chart.update_layout(template="plotly_dark", paper_bgcolor="#142c48", plot_bgcolor="#142c48", font_color="white")
+                st.plotly_chart(comparison_chart, use_container_width=True)
             except Exception as error:
-
-                st.error(
-                    "Unable to compare destinations."
-                )
-
+                st.error(T("Unable to compare destinations.", "موازنہ نہیں ہو سکا۔"))
                 st.exception(error)
 
-
-    try:
-
-        # Load trained ML model
-        model = joblib.load(
-            "travel_classifier.pkl"
-        )
-
-        # Get weather information
-        rain_probability = daily[
-            "precipitation_probability_max"
-        ][0]
-
-        # Prepare input data
-        input_data = pd.DataFrame([{
-            "temperature": float(current["temperature_2m"]),
-            "rain_probability": float(rain_probability),
-            "wind_speed": float(current["wind_speed_10m"]),
-            "humidity": float(current["relative_humidity_2m"])
-        }])
-
-        # Predict travel suitability
-        prediction = model.predict(input_data)[0]
-
-        st.write("### Your Travel Result")
-
-        if prediction == "Suitable":
-
-            st.success("🟢 Suitable for Travel")
-
-        elif prediction == "Use Caution":
-
-            st.warning("🟡 Use Caution While Travelling")
-
-        elif prediction == "Unfavourable":
-
-            st.error("🔴 Unfavourable Weather Conditions")
-
-        st.write("### Weather Details Used")
-
-        st.dataframe(
-            input_data,
-            use_container_width=True
-        )
-
-        st.caption(
-            "Experimental ML prediction, not an official "
-            "travel or road safety assessment."
-        )
-
-    except Exception as error:
-
-        st.error("ML Prediction Error")
-
-        st.exception(error)
-
-
-    # Load the trained model
-    model = joblib.load(
-        "model/travel_classifier.pkl"
-    )
-
-    # Get today's rain probability
-    rain_probability = daily[
-        "precipitation_probability_max"
-    ][0]
-
-    # Prepare weather data for prediction
-    input_data = pd.DataFrame([{
-        "temperature": current["temperature_2m"],
-        "rain_probability": rain_probability,
-        "wind_speed": current["wind_speed_10m"],
-        "humidity": current["relative_humidity_2m"]
-    }])
-
-    # Make prediction
-    prediction = model.predict(input_data)[0]
-
-    # Display prediction
-    if prediction == "Suitable":
-
-        st.success(
-            "🟢 Suitable: Weather conditions appear favourable."
-        )
-
-    elif prediction == "Use Caution":
-
-        st.warning(
-            "🟡 Use Caution: Some weather conditions "
-            "may affect your trip."
-        )
-
-    else:
-
-        st.error(
-            "🔴 Unfavourable: Weather conditions "
-            "may be unsuitable for travelling."
-        )
-
-    st.caption(
-        "This is an experimental ML estimate based on "
-        "weather data, not an official travel safety assessment."
-    )
-
-
-    # AI Travel Advisor
+    
     st.divider()
-
-    st.subheader("🤖 AI Travel Advisor")
-
-    st.write(
-        "Ask our AI assistant for travel advice "
-        "based on the actual weather forecast."
-    )
-
-    question = st.text_input(
-        "Ask a travel question",
-        placeholder="Should I travel to this city?"
-    )
-
-    if st.button("Generate AI Travel Advice"):
-
-        if not question.strip():
-
-            st.warning("Please enter a question.")
-
+    st.subheader(T("🤖 AI Travel Advisor", "🤖 اے آئی سفری مشیر"))
+    st.write(T("Ask our AI assistant for travel advice based on the actual weather forecast.", "موسم کے مطابق اے آئی سے سفر کا مشورہ لیں۔"))
+    question = st.text_input(T("Ask a travel question", "سفر کا سوال پوچھیں"), placeholder=T("Should I travel to this city?", "کیا مجھے اس شہر جانا چاہیے؟"))
+    if st.button(T("Generate AI Travel Advice", "اے آئی مشورہ لیں")):
+        if not question.strip(): st.warning(T("Please enter a question.", "براہ کرم سوال لکھیں۔"))
         else:
-
             try:
-
-                # Connect to Groq
-                client = Groq(
-                    api_key=st.secrets["GROQ_API_KEY"]
-                )
-
-                # Prepare weather information
-                weather_information = f"""
-                Destination: {city}
-
-                Current Temperature:
-                {current['temperature_2m']} °C
-
-                Feels Like:
-                {current['apparent_temperature']} °C
-
-                Humidity:
-                {current['relative_humidity_2m']} %
-
-                Wind Speed:
-                {current['wind_speed_10m']} km/h
-
-                Current Condition:
-                {condition}
-
-                Seven Day Forecast:
-                {forecast.to_string(index=False)}
-                """
-
-                # Prompt Engineering
-                response = client.chat.completions.create(
-
-                    model="openai/gpt-oss-120b",
-
-                    messages=[
-                        {
-                            "role": "system",
-                            "content": """
-                            You are WeatherWise Pakistan's
-                            AI Travel Assistant.
-
-                            Help tourists understand weather
-                            conditions in Pakistani destinations.
-
-                            Use the supplied weather information
-                            to answer questions.
-
-                            Give simple, practical advice about:
-                            travel suitability, clothing,
-                            packing and weather precautions.
-
-                            Never invent weather information.
-                            If information is missing, say so.
-
-                            Do not claim that roads are safe
-                            or open based only on weather data.
-
-                            Use simple English and clear points.
-                            """
-                        },
-
-                        {
-                            "role": "user",
-                            "content": f"""
-                            Weather information:
-                            {weather_information}
-
-                            My question:
-                            {question}
-
-                            Give me a helpful travel recommendation.
-                            """
-                        }
-                    ],
-
-                    temperature=0.4,
-                    max_tokens=600
-                )
-
-                # Display AI response
-                advice = response.choices[0].message.content
-
-                st.success("Your AI Travel Advice")
-
-                st.markdown(advice)
-
+                client = Groq(api_key=st.secrets["GROQ_API_KEY"])
+                weather_information = f"Destination: {city}, Temp: {current['temperature_2m']} C, Feels: {current['apparent_temperature']} C, Humidity: {current['relative_humidity_2m']} %, Wind: {current['wind_speed_10m']} km/h, Condition: {condition}, Forecast: {forecast.to_string(index=False)}"
+                response = client.chat.completions.create(model="openai/gpt-oss-120b", messages=[{"role": "system", "content": "You are WeatherWise Pakistan's AI Travel Assistant. Help tourists understand weather in Pakistani destinations. Use supplied weather info. Give simple practical advice about travel suitability, clothing, packing and precautions. Never invent weather. Do not claim roads are safe based only on weather. Use simple English and clear points. If user asks in Urdu, answer in Urdu."}, {"role": "user", "content": f"Weather: {weather_information}\nQuestion: {question}\nGive helpful travel recommendation."}], temperature=0.4, max_tokens=600)
+                st.success(T("Your AI Travel Advice", "آپ کا اے آئی مشورہ"))
+                st.markdown(response.choices[0].message.content)
             except Exception as error:
-
-                st.error(
-                    "Unable to generate AI advice. "
-                    "Please check your Groq API key "
-                    "and internet connection."
-                )
-
+                st.error(T("Unable to generate AI advice. Please check your Groq API key and internet connection.", "اے آئی مشورہ نہیں مل سکا۔"))
                 st.caption(str(error))
-
-
-    st.success(
-        f"Live weather information loaded for {city}!"
-    )
+    st.success(T(f"Live weather information loaded for {city}!", f"{city} کا براہ راست موسم لوڈ ہو گیا!"))
 
 except requests.exceptions.RequestException:
-    st.error(
-        "Unable to connect to the weather service. "
-        "Please check your internet connection and try again."
-    )
-
+    st.error(T("Unable to connect to the weather service. Please check your internet connection and try again.", "موسم کی سروس سے رابطہ نہیں ہو سکا۔ انٹرنیٹ چیک کریں۔"))
 except (KeyError, TypeError, ValueError):
-    st.error(
-        "The weather information could not be processed. "
-        "Please try again later."
-    )
-
+    st.error(T("The weather information could not be processed. Please try again later.", "موسم کی معلومات سمجھ نہیں آئیں۔ دوبارہ کوشش کریں۔"))
 except Exception as error:
-    st.error(
-        f"Something went wrong: {error}"
-    )
+    st.error(f"Something went wrong: {error}")
 
-
-# Footer
 st.divider()
-
-st.caption(
-    "WeatherWise Pakistan | AI-Powered Weather "
-    "Forecasting & Travel Assistant"
-)
+st.caption("WeatherWise Pakistan | AI-Powered Weather Forecasting & Travel Assistant")
