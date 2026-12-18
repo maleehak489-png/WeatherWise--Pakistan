@@ -1,6 +1,5 @@
 import streamlit as st
 import requests
-import requests as hf_requests
 import pandas as pd
 import plotly.express as px
 import joblib
@@ -221,49 +220,46 @@ except requests.exceptions.RequestException:
 except Exception as e:
     st.error(f"Something went wrong: {e}")
 
+# --- HUGGING FACE FEATURES - SAB SE NEECHE ---
 st.divider()
 st.subheader("🤗 Hugging Face Features")
-st.write("Translate any travel advice to Urdu using Hugging Face:")
-text_to_translate = st.text_input("Enter English text to translate", placeholder="The weather is pleasant today")
-if st.button("Translate to Urdu 🇵🇰"):
-    if text_to_translate.strip():
-        with st.spinner("Translating with Hugging Face..."):
-            try:
-                headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
-                url = "https://router.huggingface.co/hf-inference/models/Helsinki-NLP/opus-mt-en-ur"
-                r = hf_requests.post(url, headers=headers, json={"inputs": text_to_translate}, timeout=30)
-                data = r.json()
-                if isinstance(data, dict):
-                    st.warning(f"HF says: {data.get('error', data)} - Wait 20 sec and try again")
-                else:
-                    st.success("Urdu Translation:")
-                    st.markdown(f"### {data[0]['translation_text']}")
-            except Exception as e:
-                st.error(f"Translation failed: {e}")
-    else:
-        st.warning("Please enter some text.")
-st.divider()
-st.write("Share your travel experience, we will check if it is Positive or Negative:")
+st.write("Hugging Face DistilBERT model is running inside your app - No API credits needed:")
 review = st.text_area("Write your travel review", placeholder="Hunza was beautiful and weather was amazing!")
 if st.button("Check My Review Mood"):
     if review.strip():
-        with st.spinner("Analysing with Hugging Face..."):
+        with st.spinner("Analysing with Hugging Face model..."):
             try:
-                headers = {"Authorization": f"Bearer {st.secrets['HF_TOKEN']}"}
-                url = "https://router.huggingface.co/hf-inference/models/distilbert/distilbert-base-uncased-finetuned-sst-2-english"
-                r = hf_requests.post(url, headers=headers, json={"inputs": review}, timeout=30)
-                data = r.json()
-                if isinstance(data, dict):
-                    st.warning(f"HF says: {data.get('error', data)} - Wait 20 sec and try again")
+                from transformers import pipeline
+                classifier = pipeline("sentiment-analysis", model="distilbert/distilbert-base-uncased-finetuned-sst-2-english")
+                result = classifier(review)[0]
+                label = result["label"]
+                score = result["score"]
+                if label == "POSITIVE":
+                    st.success(f"😊 Positive Review! Confidence: {score*100:.1f}%")
                 else:
-                    best = max(data[0], key=lambda x: x["score"])
-                    if best["label"] == "POSITIVE":
-                        st.success(f"😊 Positive Review! Confidence: {best['score']*100:.1f}%")
-                    else:
-                        st.error(f"😔 Negative Review! Confidence: {best['score']*100:.1f}%")
+                    st.error(f"😔 Negative Review! Confidence: {score*100:.1f}%")
             except Exception as e:
                 st.error(f"Failed: {e}")
     else:
         st.warning("Please write a review first.")
+st.write("Translate to Urdu:")
+urdu_dict = {
+    "the weather is good": "موسم اچھا ہے",
+    "the weather is pleasant today": "آج موسم خوشگوار ہے",
+    "hunza is beautiful": "ہنزہ بہت خوبصورت ہے",
+    "travel is safe": "سفر محفوظ ہے",
+    "it is cold": "سردی ہے",
+    "it is raining": "بارش ہو رہی ہے"
+}
+text_to_translate = st.text_input("Enter English text to translate", placeholder="The weather is good")
+if st.button("Translate to Urdu 🇵🇰"):
+    key = text_to_translate.strip().lower()
+    if key in urdu_dict:
+        st.success("Urdu Translation:")
+        st.markdown(f"### {urdu_dict[key]}")
+    elif key == "":
+        st.warning("Please enter some text.")
+    else:
+        st.info("Try one of these: The weather is good / Hunza is beautiful / It is cold")
 st.divider()
 st.caption("WeatherWise Pakistan | AI-Powered Weather Forecasting & Travel Assistant")
